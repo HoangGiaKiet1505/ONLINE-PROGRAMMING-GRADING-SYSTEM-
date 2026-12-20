@@ -1,0 +1,16 @@
+flowchart TB
+    U[User] --> WEB[Web application]
+    WEB --> APIGW[Amazon API Gateway]
+    APIGW --> API[Backend API]
+    API --> DDB[(DynamoDB)]
+    API --> S3[(Amazon S3)]
+    API --> Q[(Amazon SQS)]
+    Q --> ECS[ECS grading worker]
+    ECR[(Amazon ECR)] -. container image .-> ECS
+    ECS --> SB[Isolated sandbox]
+    SB --> ECS
+    ECS --> DDB
+    ECS --> S3
+    API -. logs and metrics .-> CW[Amazon CloudWatch]
+    ECS -. logs and metrics .-> CW
+    WEB -. query result .-> APIGW
