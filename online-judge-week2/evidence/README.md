@@ -1,0 +1,1 @@
+Place genuine AWS Console/CLI screenshots here. Never include access keys, secret keys, session tokens, passwords, or other credentials.\n
