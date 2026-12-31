@@ -1,0 +1,5 @@
+{
+    "language": "cpp",
+    "source": "#include <iostream>\nint main() {\n    int a = ;\n    std::cout << a;\n    return 0;\n}",
+    "stdin": ""
+}
