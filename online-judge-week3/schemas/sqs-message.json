@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Online Judge SQS Worker Message",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "submissionId",
+    "problemId",
+    "language",
+    "sourceObjectKey",
+    "submittedAt",
+    "jobType"
+  ],
+  "properties": {
+    "submissionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "problemId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceObjectKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "submittedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jobType": {
+      "type": "string",
+      "enum": [
+        "healthcheck",
+        "safe_demo"
+      ]
+    },
+    "demoValues": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}

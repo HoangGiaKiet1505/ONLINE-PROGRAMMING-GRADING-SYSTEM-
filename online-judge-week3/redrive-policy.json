@@ -1,0 +1,3 @@
+{
+  "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:386611958170:oj-submission-dlq\",\"maxReceiveCount\":\"3\"}"
+}

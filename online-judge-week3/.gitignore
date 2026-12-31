@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+lambda-build/
+*.zip
+
+# Local test and deployment files
+backend/dynamodb-result.json
+backend/health-event.json
+backend/health-response.json
+backend/lambda-env.json
+backend/submission-key.json
