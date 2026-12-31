@@ -1,229 +1,254 @@
-# BÁO CÁO TIẾN ĐỘ DỰ ÁN – TUẦN 3
+# BÁO CÁO TIẾN ĐỘ TUẦN 3
 
-## 1. Thông tin chung
+**Đề tài:** ONLINE PROGRAMMING GRADING SYSTEM (ONLINE JUDGE)  
+**Nhóm:** Domain Apps  
+**Môn học:** Cloud Computing – Đợt 2, Học kỳ 1 năm học 2026–2027  
+**Giảng viên hướng dẫn:** Huỳnh Xuân Phụng  
+**Thành viên thực hiện:** Hoàng Gia Kiệt – MSSV: 24110265  
+**Thời gian:** Tuần 3 (ngày ghi nhận công việc: 31/12/2026)  
+**Repository GitHub:** https://github.com/HoangGiaKiet1505/ONLINE-PROGRAMMING-GRADING-SYSTEM-
 
-- **Tên dự án:** Online Programming Grading System (Online Judge)
-- **Tuần thực hiện:** Tuần 3
-- **Ngày làm việc được ghi nhận trong nhật ký:** 31/12/2026
-- **Khung thời gian được ghi nhận:** 13:00–23:00
-- **Nhánh tích hợp:** `main`
+---
 
-## 2. Mục tiêu tuần 3
+## 1. Mục tiêu tuần 3
 
-Theo định hướng công việc của dự án, nhóm tập trung vào các nội dung:
+Tuần 3 tập trung tiếp tục hoàn thiện kiến trúc và luồng xử lý của hệ thống Online Programming Grading System theo kế hoạch đã xác định ở tuần 2. Các công việc trọng tâm gồm tích hợp API Gateway, cải thiện Backend và Worker, bổ sung cơ chế đọc mã nguồn bài nộp từ Amazon S3, cấu hình xử lý lỗi thông qua Amazon SQS và Dead-Letter Queue (DLQ), đồng thời nghiên cứu và kiểm chứng môi trường Docker Sandbox.
 
-1. Xây dựng và kiểm thử Sandbox an toàn với cô lập mạng, không truyền AWS credentials vào container và giới hạn tài nguyên.
-2. Cập nhật Worker để đọc mã nguồn bài nộp từ Amazon S3.
-3. Tích hợp API Gateway với Backend Lambda.
-4. Bổ sung Dead-Letter Queue (DLQ) cho hàng đợi xử lý bài nộp.
-5. Kiểm thử các thành phần, ghi nhận bằng chứng và cập nhật tài liệu.
+Bên cạnh đó, tuần 3 tập trung kiểm tra các yêu cầu bảo mật cơ bản của môi trường thực thi như giới hạn CPU, RAM, thời gian chạy, dung lượng đầu ra, cô lập mạng và hạn chế quyền truy cập của tiến trình chạy mã nguồn.
 
-## 3. Công việc đã thực hiện
+**Kết quả đầu ra của tuần 3:** API Gateway và Lambda backend được triển khai; Worker được cải thiện khả năng đọc và kiểm tra mã nguồn từ S3; SQS và DLQ được cấu hình; Docker Sandbox local được xây dựng và kiểm thử các trường hợp giới hạn tài nguyên; tài liệu kỹ thuật, báo cáo và minh chứng được cập nhật trên repository.
 
-### 3.1. Tích hợp API Gateway và Lambda
+## 2. Phân công công việc
 
-- Tạo HTTP API `oj-week3-http-api`.
-- API ID: `ans0zvkt4b`.
-- Cấu hình route `$default` kết nối đến Lambda `oj-week3-backend`.
-- Lambda sử dụng Python 3.12, timeout 30 giây và bộ nhớ 256 MB.
-- Endpoint được thiết kế/ghi nhận trong Backend:
+Trong phạm vi báo cáo này, công việc được thực hiện bởi một thành viên:
 
-| Phương thức | Endpoint | Mục đích |
+| MSSV | Họ và tên | Vai trò | Công việc |
+|---|---|---|---|
+| 24110265 | Hoàng Gia Kiệt | Thành viên thực hiện | Triển khai API Gateway và Lambda; cải thiện Worker; tích hợp S3, SQS, DynamoDB; cấu hình DLQ; xây dựng và kiểm thử Docker Sandbox; theo dõi CloudWatch; cập nhật GitHub, tài liệu và ảnh minh chứng. |
+
+## 3. Nội dung triển khai
+
+### 3.1. Triển khai API Gateway và Lambda Backend
+
+Trong tuần 3, hệ thống được bổ sung Amazon API Gateway để cung cấp điểm tiếp nhận request từ phía ứng dụng hoặc API client. API Gateway được cấu hình theo dạng HTTP API và kết nối với Lambda Backend.
+
+Thông tin tài nguyên:
+
+| Thành phần | Tên / cấu hình | Mục đích |
 |---|---|---|
-| GET | `/api/health` | Kiểm tra trạng thái Backend |
-| POST | `/api/submissions` | Tiếp nhận bài nộp |
-| GET | `/api/submissions/{submission_id}` | Tra cứu trạng thái bài nộp |
+| API Gateway | `oj-week3-http-api` | Tiếp nhận request từ phía người dùng hoặc API client. |
+| API ID | `ans0zvkt4b` | Định danh HTTP API đã triển khai. |
+| Endpoint | `https://ans0zvkt4b.execute-api.us-east-1.amazonaws.com` | Địa chỉ truy cập API. |
+| Route | `$default` | Chuyển request đến Lambda Backend. |
+| Lambda | `oj-week3-backend` | Xử lý request và phối hợp với các dịch vụ AWS. |
+| Runtime | Python 3.12 | Môi trường chạy Lambda. |
+| Timeout | 30 giây | Giới hạn thời gian thực thi Lambda. |
+| Memory | 256 MB | Bộ nhớ cấp cho Lambda. |
 
-API Gateway được cấu hình phục vụ môi trường prototype. Cơ chế xác thực và phân quyền người dùng hoàn chỉnh chưa nằm trong phạm vi đã hoàn thành.
+API Gateway được cấu hình kết nối với Lambda thông qua route mặc định. Lambda đóng vai trò xử lý request và phối hợp với các dịch vụ lưu trữ, hàng đợi và dữ liệu của hệ thống.
 
-### 3.2. Worker đọc mã nguồn từ S3
+Việc bổ sung API Gateway giúp kiến trúc có điểm tiếp nhận request rõ ràng hơn, tách biệt lớp tiếp nhận request với lớp xử lý backend.
 
-Các dịch vụ liên quan:
+### 3.2. Cải thiện Worker và tích hợp Amazon S3
 
-- S3 bucket: `oj-submissions-386611958170-us-east-1-an`
-- SQS queue: `oj-submission-queue`
-- DynamoDB table: `oj-submissions`
-- ECS cluster: `oj-cluster`
-- Worker task definition: `oj-worker-task:3`
+Worker được cập nhật để có thể tiếp nhận thông tin vị trí mã nguồn bài nộp thông qua trường `sourceObjectKey` trong message từ SQS.
 
-Luồng xử lý của Worker:
+Khi nhận message, Worker thực hiện kiểm tra các thông tin cần thiết và đọc object mã nguồn từ Amazon S3. Một số bước kiểm tra được bổ sung gồm:
 
-1. Nhận thông điệp từ SQS bằng cơ chế long polling.
-2. Đọc thông tin bài nộp trong thông điệp.
-3. Tải đối tượng mã nguồn tương ứng từ S3.
-4. Kiểm tra kích thước mã nguồn, tối đa 102400 byte (100 KB).
-5. Kiểm tra nội dung có thể giải mã UTF-8.
-6. Tính SHA-256 cho mã nguồn.
-7. Xử lý loại tác vụ được hỗ trợ và cập nhật trạng thái/kết quả vào DynamoDB.
-8. Xóa thông điệp khỏi SQS khi xử lý thành công.
+- Kiểm tra object mã nguồn có thể được truy cập từ S3.
+- Kiểm tra kích thước mã nguồn, giới hạn tối đa 100 KB.
+- Kiểm tra nội dung mã nguồn có thể giải mã theo UTF-8.
+- Tính toán SHA256 để hỗ trợ xác minh tính toàn vẹn của nội dung.
+- Cập nhật trạng thái và thông tin xử lý vào DynamoDB.
 
-Worker hiện hỗ trợ hai loại tác vụ:
+Worker vẫn hỗ trợ hai loại job thử nghiệm là `healthcheck` và `safe_demo`. Trong đó, `safe_demo` thực hiện phép tính mẫu dựa trên dữ liệu đầu vào, không phải thực thi mã nguồn tùy ý do người dùng gửi lên.
 
-- `healthcheck`: kiểm tra hoạt động của Worker.
-- `safe_demo`: tính tổng các giá trị `demoValues` mẫu.
+Việc đọc và kiểm tra mã nguồn từ S3 là bước cải thiện luồng xử lý dữ liệu. Tuy nhiên, chức năng này không đồng nghĩa với việc hệ thống đã hoàn thiện khả năng chấm bài lập trình tự động.
 
-**Giới hạn cần nêu rõ:** Worker có đọc và kiểm tra mã nguồn từ S3 nhưng chưa biên dịch hoặc thực thi mã nguồn tùy ý do người dùng gửi lên.
+### 3.3. Cấu hình Amazon SQS và Dead-Letter Queue
 
-### 3.3. Tích hợp SQS và Dead-Letter Queue
+Amazon SQS tiếp tục được sử dụng làm hàng đợi trung gian để tiếp nhận các yêu cầu xử lý bài nộp. Trong tuần 3, hệ thống được bổ sung Dead-Letter Queue nhằm hỗ trợ quản lý các message không thể xử lý thành công sau nhiều lần nhận.
 
-- Hàng đợi chính: `oj-submission-queue`.
-- Hàng đợi lỗi: `oj-submission-dlq`.
-- Redrive policy: `maxReceiveCount = 3`.
+Thông tin cấu hình:
 
-DLQ hỗ trợ tách các thông điệp không xử lý thành công sau số lần nhận tối đa theo cấu hình khỏi hàng đợi chính.
+| Thành phần | Tên / cấu hình | Mục đích |
+|---|---|---|
+| Main Queue | `oj-submission-queue` | Tiếp nhận message bài nộp. |
+| Dead-Letter Queue | `oj-submission-dlq` | Lưu các message được chuyển sang DLQ theo chính sách redrive. |
+| Max Receive Count | 3 | Số lần nhận tối đa trước khi message đủ điều kiện chuyển sang DLQ theo cấu hình redrive. |
+| Visibility Timeout | 120 giây | Khoảng thời gian message tạm thời bị ẩn sau khi được nhận. |
+| Long Polling | Được sử dụng | Giảm số lần polling không cần thiết khi hàng đợi chưa có message. |
 
-Theo logic Worker hiện tại, một số dữ liệu không hợp lệ (ví dụ JSON sai định dạng hoặc `ValueError`) được xóa trực tiếp; một số lỗi AWS được để lại để SQS thử lại. Vì vậy, không phải mọi lỗi đều tự động được chuyển vào DLQ.
+Worker nhận message từ main queue, kiểm tra nội dung và xử lý theo loại job. Sau khi xử lý thành công, message được xóa khỏi hàng đợi.
 
-### 3.4. Xây dựng Sandbox cục bộ bằng Docker
+Đối với các trường hợp lỗi, cần phân biệt cách xử lý: một số lỗi dữ liệu như JSON không hợp lệ hoặc ValueError được Worker xử lý bằng cách xóa message trực tiếp; các lỗi AWS hoặc lỗi khác không được xử lý thành công có thể để message được retry và chuyển sang DLQ khi đáp ứng chính sách redrive.
 
-Nhóm xây dựng image `oj-sandbox:week3` dựa trên `python:3.12-slim`, cài đặt trình biên dịch C++ và tạo người dùng không phải root với UID `10001`.
+Do đó, không phải tất cả các loại lỗi đều tự động chuyển vào DLQ. Cơ chế này được cấu hình để hỗ trợ xử lý các message thất bại theo chính sách của SQS.
 
-Các tệp chính:
+### 3.4. Xây dựng Docker Sandbox
 
-- `Dockerfile`: định nghĩa image Sandbox.
-- `runner.py`: tiếp nhận và xử lý yêu cầu chạy thử.
-- `limits.py`: khai báo giới hạn tài nguyên.
-- `test-cases/`: lưu các dữ liệu kiểm thử.
+Một phần công việc quan trọng trong tuần 3 là xây dựng môi trường Docker Sandbox local nhằm nghiên cứu và kiểm chứng các giới hạn khi thực thi chương trình.
 
-Các giới hạn được thiết lập trong thử nghiệm:
+Docker Sandbox sử dụng image `oj-sandbox:week3`, được xây dựng từ nền tảng `python:3.12-slim` và cài đặt thêm trình biên dịch C++.
 
-| Thông số | Giá trị |
-|---|---:|
-| Kích thước mã nguồn tối đa | 100 KB |
-| Kích thước đầu ra tối đa | 1 MB |
-| CPU time | 5 giây |
-| Wall-clock time | 10 giây |
-| Bộ nhớ | 256 MB |
-| Số tiến trình tối đa | 32 |
-| Ngôn ngữ thử nghiệm | Python, C++ |
+Một số cấu hình chính:
 
-Các lần chạy kiểm thử sử dụng các giới hạn Docker như `--memory=256m`, `--memory-swap=256m`, `--cpus=0.5`, `--pids-limit=32`, filesystem chỉ đọc, thư mục `/tmp` dạng tmpfs và `--network none`. Với kiểm thử C++, tmpfs dùng tùy chọn `exec` để cho phép chạy tệp nhị phân được biên dịch trong `/tmp`.
-
-### 3.5. Kiểm tra các biện pháp cô lập Sandbox
-
-Nhóm thực hiện các lệnh kiểm tra Docker và ghi nhận:
-
-| Nội dung kiểm tra | Kết quả |
+| Thành phần | Cấu hình |
 |---|---|
-| Người dùng mặc định của image | `10001` |
-| Danh tính trong container | `uid=10001(sandboxuser)` |
-| Biến môi trường AWS | Không phát hiện AWS credentials hoặc biến AWS trong kết quả `env` |
-| Volume mount của container được tạo để kiểm tra | `Mounts: []` |
-| Cô lập mạng trong lần chạy kiểm thử | Sử dụng `--network none` |
+| Base Image | `python:3.12-slim` |
+| Python | Python 3.12 |
+| C++ Compiler | g++ |
+| Sandbox User | UID 10001 |
+| Source Code Limit | 100 KB |
+| Output Limit | 1 MB |
+| CPU Time Limit | 5 giây |
+| Wall Time Limit | 10 giây |
+| Memory Limit | 256 MB |
+| Maximum Processes | 32 |
+| Ngôn ngữ hỗ trợ thử nghiệm | Python và C++ |
 
-Các kết quả này cho thấy image không khai báo AWS credentials trong cấu hình môi trường; container được kiểm tra chạy bằng người dùng không phải root và không có volume mount. Việc chạy với `--network none` cô lập kết nối mạng của container trong lần kiểm thử.
+Docker container được chạy với một số giới hạn bổ sung:
 
-**Giới hạn của kết luận:** Đây là kiểm tra cấu hình image/container cục bộ, không phải kiểm toán bảo mật toàn diện. Không nên diễn giải kết quả này thành chứng nhận rằng mọi đường truy cập AWS đều không thể xảy ra trong mọi cách triển khai. Sandbox chưa được triển khai dưới dạng ECS task và chưa tích hợp vào Worker.
+- Giới hạn bộ nhớ bằng `--memory=256m`.
+- Giới hạn swap bằng `--memory-swap=256m`.
+- Giới hạn CPU bằng `--cpus=0.5`.
+- Giới hạn số process bằng `--pids-limit=32`.
+- Sử dụng read-only filesystem.
+- Sử dụng temporary filesystem cho `/tmp`.
+- Tắt kết nối mạng bằng `--network none`.
+- Chạy tiến trình bằng user không phải root.
 
-### 3.6. Kết quả kiểm thử Sandbox
+Các cấu hình này nhằm giảm khả năng tiến trình thử nghiệm ảnh hưởng đến môi trường bên ngoài và kiểm soát tài nguyên sử dụng trong quá trình chạy.
 
-| Trường hợp | Kết quả ghi nhận |
+Lưu ý: Docker Sandbox trong tuần 3 được xây dựng và kiểm thử ở môi trường local. Không đồng nhất môi trường Sandbox local này với Worker đang chạy trên ECS Fargate.
+
+### 3.5. Kiểm tra các yêu cầu bảo mật cơ bản
+
+Sau khi xây dựng Docker Sandbox, tiến hành kiểm tra một số cấu hình bảo mật.
+
+| Nội dung kiểm tra | Kết quả ghi nhận |
 |---|---|
-| Chương trình Python hợp lệ | `ACCEPTED`, đầu ra `30` |
-| Chương trình C++ hợp lệ | `ACCEPTED`, đầu ra `30` |
-| Lỗi biên dịch | `COMPILE_ERROR` |
-| Vượt giới hạn đầu ra | `OUTPUT_LIMIT_EXCEEDED` |
-| Vượt giới hạn thời gian | `TIME_LIMIT_EXCEEDED` |
-| Vượt giới hạn bộ nhớ | `MEMORY_LIMIT_EXCEEDED` |
-| Thử kết nối mạng | Kết nối bị chặn; chương trình nhận ngoại lệ `OSError` |
+| User chạy container | Container được cấu hình chạy bằng UID 10001, không phải root. |
+| AWS credentials trong environment | Không tìm thấy AWS credentials trong các biến môi trường được kiểm tra. |
+| Network isolation | Container thử nghiệm chạy với `--network none`; chương trình thử truy cập mạng nhận lỗi và không thể kết nối. |
+| Mount dữ liệu | Container được kiểm tra không có mount bổ sung. |
+| Filesystem | Sử dụng read-only filesystem và temporary filesystem cho thư mục `/tmp`. |
+| Giới hạn tài nguyên | Cấu hình CPU, RAM, process và thời gian thực thi được áp dụng trong các bài kiểm thử. |
 
-Ở bài kiểm tra mạng, chương trình bắt ngoại lệ và in thông báo `NETWORK_BLOCKED: OSError`; do chương trình kết thúc bình thường sau khi xử lý ngoại lệ nên trạng thái runner là `ACCEPTED`. Điều này không có nghĩa kết nối mạng thành công.
+Các kết quả trên xác nhận một số cấu hình bảo mật trong môi trường Docker Sandbox local đã được kiểm tra. Đây không phải là một cuộc kiểm toán bảo mật toàn diện và không chứng minh tuyệt đối mọi khả năng truy cập AWS đều bị loại bỏ.
 
-Tổng cộng có 7 trường hợp kiểm thử cục bộ được thực hiện và kết quả phù hợp với mục tiêu của từng trường hợp.
+Đặc biệt, Sandbox local không được cấp ECS Task IAM Role. Worker chạy trên ECS Fargate sử dụng role `LabRole` theo cấu hình môi trường AWS. Vì vậy, không được xem Worker ECS hiện tại là môi trường an toàn để thực thi trực tiếp mã nguồn không tin cậy của người dùng.
 
-## 4. Kiến trúc và luồng xử lý sau cập nhật
+### 3.6. Theo dõi và kiểm tra hệ thống
 
-Luồng tổng quát của phần Backend/Worker:
+Trong quá trình triển khai, CloudWatch được sử dụng để theo dõi log của Worker và Lambda Backend.
 
-1. Client gửi yêu cầu đến API Gateway.
-2. API Gateway chuyển yêu cầu đến Backend Lambda.
-3. Backend xử lý thông tin bài nộp, lưu mã nguồn trên S3 và gửi thông điệp vào SQS theo luồng đã triển khai.
-4. Worker trên ECS Fargate nhận thông điệp từ SQS.
-5. Worker tải mã nguồn từ S3, kiểm tra dữ liệu và xử lý loại tác vụ hiện được hỗ trợ.
-6. Worker cập nhật trạng thái/kết quả vào DynamoDB.
-7. Thông điệp lỗi có thể được chuyển sang DLQ theo redrive policy nếu thỏa điều kiện retry.
+Các nội dung được kiểm tra gồm:
 
-Sandbox Docker hiện là phần thử nghiệm riêng ở môi trường cục bộ, chưa nằm trong luồng thực thi của Worker ECS.
+- Log khởi động và hoạt động của Worker.
+- Log xử lý message từ SQS.
+- Thông tin về quá trình đọc mã nguồn từ S3.
+- Kết quả cập nhật trạng thái trong DynamoDB.
+- Log xử lý request tại Lambda Backend.
 
-## 5. Bằng chứng triển khai
+Việc theo dõi log giúp xác định tình trạng hoạt động của từng thành phần và hỗ trợ tìm nguyên nhân khi phát sinh lỗi trong quá trình kiểm thử.
 
-Các ảnh minh chứng được lưu trong `online-judge-week3/evidence/`:
+## 4. Kiểm thử và kết quả thực tế
 
-| Mã | Tên tệp | Nội dung |
+Trong tuần 3, Docker Sandbox được kiểm thử với các trường hợp Python, C++ và các tình huống giới hạn tài nguyên.
+
+Kết quả ghi nhận:
+
+| STT | Trường hợp kiểm thử | Kết quả |
 |---|---|---|
-| W3-01 | `W3-01-cloudwatch-log-stream.png` | Log stream CloudWatch |
-| W3-02 | `W3-02-worker-cloudwatch-logs.png` | Log hoạt động Worker |
-| W3-03 | `W3-03-worker-running.png` | Worker đang chạy |
-| W3-04 | `W3-04-s3-source-upload.png` | Tải mã nguồn lên S3 |
-| W3-05 | `W3-05-sqs-message-sent.png` | Gửi thông điệp vào SQS |
-| W3-06 | `W3-06-sqs-message-sent-retry.png` | Minh chứng gửi/thử lại thông điệp |
-| W3-07 | `W3-07-dynamodb-submission-result.png` | Kết quả trên DynamoDB |
-| W3-08 | `W3-08-s3-source-verified.png` | Kiểm tra mã nguồn trên S3 |
-| W3-09 | `W3-09-dlq-redrive-policy.png` | Cấu hình redrive policy |
-| W3-10 | `W3-10-dlq-message-transferred.png` | Thông điệp chuyển vào DLQ |
-| W3-11 | `W3-11-dynamodb-api-submission-completed.png` | Trạng thái bài nộp trên DynamoDB |
-| W3-12 | `W3-12-cloudwatch-api-submission-completed.png` | Log API trên CloudWatch |
-| W3-13 | `W3-13-sandbox-output-limit.png` | Kiểm thử giới hạn đầu ra |
-| W3-14 | `W3-14-sandbox-time-limit.png` | Kiểm thử giới hạn thời gian |
-| W3-15 | `W3-15-sandbox-memory-limit.png` | Kiểm thử giới hạn bộ nhớ |
-| W3-16 | `W3-16-sandbox-network-isolation.png` | Kiểm thử cô lập mạng |
-| W3-17 | `W3-17-sandbox-compile-error.png` | Kiểm thử lỗi biên dịch |
+| 1 | Chạy chương trình Python | ACCEPTED, stdout = 30. |
+| 2 | Biên dịch và chạy chương trình C++ | ACCEPTED, stdout = 30. |
+| 3 | Chương trình C++ có lỗi biên dịch | COMPILE_ERROR. |
+| 4 | Chương trình vượt giới hạn đầu ra | OUTPUT_LIMIT_EXCEEDED. |
+| 5 | Chương trình vượt thời gian thực thi | TIME_LIMIT_EXCEEDED. |
+| 6 | Chương trình vượt giới hạn bộ nhớ | MEMORY_LIMIT_EXCEEDED. |
+| 7 | Chương trình thử truy cập mạng | Kết nối bị chặn; chương trình nhận lỗi OSError và in thông báo NETWORK_BLOCKED. |
 
-## 6. Sử dụng công cụ AI
+Đối với trường hợp kiểm thử mạng, chương trình tự bắt lỗi OSError và kết thúc bình thường nên trạng thái của runner có thể là ACCEPTED. Điều này không có nghĩa là chương trình đã truy cập mạng thành công. Kết quả cần được hiểu là thao tác kết nối mạng đã bị chặn.
 
-Trong quá trình thực hiện tuần 3, nhóm có sử dụng ChatGPT như một công cụ hỗ trợ kỹ thuật và biên soạn tài liệu.
+Các trường hợp trên được thực hiện trong môi trường Docker Sandbox local để kiểm tra hành vi của runner và các giới hạn tài nguyên.
 
-### 6.1. Nội dung AI hỗ trợ
+Ngoài ra, các thành phần AWS được kiểm tra thông qua log, dữ liệu lưu trữ và trạng thái message trong quá trình triển khai.
 
-- Giải thích kiến trúc và cách kết nối các dịch vụ AWS như API Gateway, Lambda, S3, SQS, DLQ và DynamoDB.
-- Gợi ý, hỗ trợ rà soát và giải thích code Backend/Worker.
-- Hỗ trợ phân tích lỗi trong quá trình cấu hình và chạy Docker.
-- Gợi ý cấu trúc Sandbox, các giới hạn tài nguyên và tình huống kiểm thử.
-- Hỗ trợ diễn giải kết quả kiểm thử và xây dựng nội dung báo cáo, tài liệu kỹ thuật.
+Kết quả tuần 3 cho thấy các thành phần API Gateway, Lambda, S3, SQS, DynamoDB và Worker đã được bổ sung hoặc cải thiện theo phạm vi triển khai. Docker Sandbox local cũng đã vượt qua các bài kiểm thử cơ bản được thực hiện.
 
-### 6.2. Phần nhóm trực tiếp thực hiện và xác minh
+Tuy nhiên, các bài kiểm thử Sandbox không chứng minh hệ thống đã hoàn thiện chức năng chấm bài tự động với bộ test case thực tế.
 
-Nhóm trực tiếp thao tác trên môi trường phát triển và AWS, xây dựng/chạy Docker image, thực hiện các lệnh kiểm tra, cấu hình tài nguyên, chạy test case, quan sát log và đối chiếu kết quả. Các nội dung đưa vào báo cáo được đối chiếu với kết quả triển khai, đầu ra lệnh và ảnh minh chứng của nhóm.
+## 5. Kiến trúc và luồng xử lý hệ thống
 
-### 6.3. Nguyên tắc sử dụng AI
+Trong tuần 3, kiến trúc hệ thống được bổ sung API Gateway và Lambda Backend, đồng thời tiếp tục sử dụng S3, SQS, DynamoDB và Worker trên ECS Fargate.
 
-AI được sử dụng với vai trò công cụ hỗ trợ, không thay thế việc triển khai và kiểm thử thực tế. Nhóm cần kiểm tra lại các đề xuất của AI trước khi áp dụng; không xem nội dung do AI gợi ý là bằng chứng cho một chức năng nếu chức năng đó chưa được chạy thử hoặc xác minh.
+Luồng xử lý tổng quát:
 
-## 7. Kết quả đạt được
+1. Người dùng hoặc API client gửi request đến API Gateway.
+2. API Gateway chuyển request đến Lambda Backend.
+3. Backend xử lý request và phối hợp với các dịch vụ lưu trữ, hàng đợi và dữ liệu.
+4. Mã nguồn bài nộp được lưu trên Amazon S3.
+5. Thông tin bài nộp được lưu trong Amazon DynamoDB.
+6. Message yêu cầu xử lý được gửi vào Amazon SQS.
+7. Worker trên ECS Fargate nhận message và đọc mã nguồn từ S3 thông qua `sourceObjectKey`.
+8. Worker kiểm tra dữ liệu và xử lý các loại job được hỗ trợ.
+9. Worker cập nhật trạng thái và kết quả vào DynamoDB.
+10. Người dùng có thể truy vấn trạng thái bài nộp thông qua Backend API.
 
-- Tích hợp API Gateway với Backend Lambda.
-- Bổ sung luồng sử dụng S3, SQS, DLQ và DynamoDB.
-- Cập nhật Worker để tải và kiểm tra mã nguồn từ S3.
-- Xây dựng Sandbox thử nghiệm cục bộ bằng Docker.
-- Kiểm thử các tình huống hợp lệ, lỗi biên dịch, vượt giới hạn đầu ra, thời gian, bộ nhớ và cô lập mạng.
-- Kiểm tra image/container về người dùng không root, biến môi trường AWS và volume mount.
-- Cập nhật tài liệu và hợp nhất các thay đổi tuần 3 vào nhánh `main`.
+Dead-Letter Queue được sử dụng để tiếp nhận các message được chuyển sang DLQ theo chính sách redrive của SQS.
 
-## 8. Hạn chế và công việc chưa hoàn thành
+Docker Sandbox local là thành phần được xây dựng riêng để nghiên cứu và kiểm chứng môi trường thực thi mã nguồn. Chưa xem Sandbox local là một thành phần đã tích hợp trực tiếp vào Worker ECS trong luồng xử lý production.
 
-1. Sandbox mới chạy và được kiểm thử trên Docker cục bộ; chưa tích hợp vào Worker ECS.
-2. Worker chưa thực thi mã nguồn tùy ý do người dùng gửi lên; hiện chỉ hỗ trợ `healthcheck` và `safe_demo`.
-3. Chưa triển khai cơ chế khởi chạy một môi trường Sandbox riêng cho từng bài nộp trên AWS.
-4. API Gateway chưa có cơ chế xác thực và phân quyền người dùng hoàn chỉnh.
-5. Các kiểm tra cấu hình Docker đã thực hiện chưa thay thế cho kiểm toán bảo mật toàn diện.
-6. Cần tiếp tục hoàn thiện xử lý lỗi, giám sát, IAM least privilege và kiểm thử end-to-end.
+## 6. Minh chứng triển khai
 
-## 9. Lịch sử Git
+Các ảnh minh chứng được sử dụng để ghi nhận quá trình triển khai và kiểm thử trong tuần 3.
 
-Các hash dưới đây được lấy từ kết quả `git log` của repository. Thời gian hiển thị theo múi giờ `+07:00`.
+Danh sách ảnh minh chứng:
 
-| Ngày giờ | Hash đầy đủ | Nội dung |
+| STT | Tên file minh chứng | Nội dung |
 |---|---|---|
-| 31/12/2026 21:41:48 | `90878a234ad601097351dd14b656d4c422088b75` | `feat(week3): integrate API Gateway, S3, SQS and DLQ` |
-| 31/12/2026 21:45:37 | `b3c9cee054738d0dc1c11791090294747042a38b` | Merge Pull Request #1 – `week3-implementation` |
-| 31/12/2026 22:47:03 | `e7137d3c14b81d6be8f7d81f8e52c949a44acdae` | `feat(week3): add secure sandbox execution and tests` |
-| 31/12/2026 22:50:12 | `1e27c50e6e35b04787c5ec24cae95111bc2bb142` | Merge Pull Request #2 – `week3-sandbox` |
-| 31/12/2026 23:11:17 | `3a4131610a1ef02f72a78c1b4448b97c27ab4836` | `docs(week3): add Vietnamese documentation` |
+| 1 | `W3-01-cloudwatch-log-stream.png` | Log stream trên CloudWatch. |
+| 2 | `W3-02-worker-cloudwatch-logs.png` | Log hoạt động của Worker. |
+| 3 | `W3-03-worker-running.png` | Worker đang chạy. |
+| 4 | `W3-04-s3-source-upload.png` | Mã nguồn được lưu trên S3. |
+| 5 | `W3-05-sqs-message-sent.png` | Message được gửi vào SQS. |
+| 6 | `W3-06-sqs-message-sent-retry.png` | Minh chứng liên quan đến retry message. |
+| 7 | `W3-07-dynamodb-submission-result.png` | Kết quả lưu trong DynamoDB. |
+| 8 | `W3-08-s3-source-verified.png` | Kiểm tra mã nguồn trên S3. |
+| 9 | `W3-09-dlq-redrive-policy.png` | Cấu hình redrive policy của DLQ. |
+| 10 | `W3-10-dlq-message-transferred.png` | Message được chuyển vào DLQ. |
+| 11 | `W3-11-dynamodb-api-submission-completed.png` | Trạng thái submission trong DynamoDB. |
+| 12 | `W3-12-cloudwatch-api-submission-completed.png` | Log xử lý submission trên CloudWatch. |
+| 13 | `W3-13-sandbox-output-limit.png` | Kiểm thử giới hạn đầu ra. |
+| 14 | `W3-14-sandbox-time-limit.png` | Kiểm thử giới hạn thời gian. |
+| 15 | `W3-15-sandbox-memory-limit.png` | Kiểm thử giới hạn bộ nhớ. |
+| 16 | `W3-16-sandbox-network-isolation.png` | Kiểm thử cô lập mạng. |
+| 17 | `W3-17-sandbox-compile-error.png` | Kiểm thử lỗi biên dịch. |
 
-Các commit triển khai tuần 3 tập trung vào ngày 31/12/2026. Báo cáo giữ nguyên thời gian Git thực tế, không điều chỉnh ngày commit.
+Các ảnh minh chứng cần được lưu trong thư mục `evidence/` của repository. Trước khi nộp, cần đối chiếu lại tên file và nội dung ảnh với thư mục thực tế để bảo đảm không có ảnh bị thiếu hoặc đặt tên không đúng.
 
-## 10. Kết luận
+## 7. Git và quản lý mã nguồn
 
-Trong tuần 3, nhóm đã mở rộng kiến trúc Online Judge trên AWS thông qua tích hợp API Gateway, Lambda, S3, SQS, DLQ và DynamoDB; cập nhật Worker để đọc và kiểm tra mã nguồn trên S3; đồng thời xây dựng Sandbox Docker cục bộ và kiểm thử các giới hạn tài nguyên, cô lập mạng. Nhóm cũng kiểm tra cấu hình người dùng container, biến môi trường và volume mount.
+Trong tuần 3, mã nguồn và tài liệu tiếp tục được quản lý bằng Git và lưu trữ trên GitHub.
 
-Tuy nhiên, Sandbox chưa được tích hợp vào Worker ECS và hệ thống chưa thực thi mã nguồn tùy ý của người dùng trên AWS. Đây là các nội dung cần tiếp tục triển khai trong giai đoạn tiếp theo.
+Các commit chính ghi nhận trong quá trình thực hiện:
+
+| Commit | Nội dung |
+|---|---|
+| `90878a2` | Tích hợp API Gateway, S3, SQS và DLQ. |
+| `b3c9cee` | Merge pull request #1 – week3-implementation. |
+| `e7137d3` | Bổ sung Sandbox execution và các bài kiểm thử. |
+| `1e27c50` | Merge pull request #2 – week3-sandbox. |
+| `3a41316` | Bổ sung tài liệu tiếng Việt cho tuần 3. |
+| `ed393fc` | Cải thiện báo cáo tiếng Việt và bổ sung chi tiết bảo mật. |
+
+Các thay đổi đã được commit và push lên nhánh `main` của repository.
+
+Repository GitHub:
+
+https://github.com/HoangGiaKiet1505/ONLINE-PROGRAMMING-GRADING-SYSTEM-
+
+## 8. Thời gian làm việc thực tế
+
+Theo thời gian làm việc được ghi nhận, ngày 31/12
