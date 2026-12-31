@@ -1,0 +1,88 @@
+{
+    "containerDefinitions":  [
+                                 {
+                                     "name":  "oj-worker",
+                                     "image":  "386611958170.dkr.ecr.us-east-1.amazonaws.com/oj-grading-worker:week3",
+                                     "cpu":  256,
+                                     "memory":  512,
+                                     "memoryReservation":  512,
+                                     "portMappings":  [
+
+                                                      ],
+                                     "essential":  true,
+                                     "environment":  [
+                                                         {
+                                                             "name":  "AWS_REGION",
+                                                             "value":  "us-east-1"
+                                                         },
+                                                         {
+                                                             "name":  "DDB_TABLE",
+                                                             "value":  "oj-submissions"
+                                                         },
+                                                         {
+                                                             "name":  "SQS_QUEUE_URL",
+                                                             "value":  "https://sqs.us-east-1.amazonaws.com/386611958170/oj-submission-queue"
+                                                         },
+                                                         {
+                                                             "name":  "MOCK_MODE",
+                                                             "value":  "false"
+                                                         },
+                                                         {
+                                                             "name":  "S3_BUCKET",
+                                                             "value":  "oj-submissions-386611958170-us-east-1-an"
+                                                         },
+                                                         {
+                                                             "name":  "MAX_SOURCE_SIZE",
+                                                             "value":  "102400"
+                                                         }
+                                                     ],
+                                     "environmentFiles":  [
+
+                                                          ],
+                                     "mountPoints":  [
+
+                                                     ],
+                                     "volumesFrom":  [
+
+                                                     ],
+                                     "ulimits":  [
+
+                                                 ],
+                                     "logConfiguration":  {
+                                                              "logDriver":  "awslogs",
+                                                              "options":  {
+                                                                              "awslogs-group":  "/ecs/oj-worker-task",
+                                                                              "awslogs-create-group":  "true",
+                                                                              "awslogs-region":  "us-east-1",
+                                                                              "awslogs-stream-prefix":  "ecs"
+                                                                          },
+                                                              "secretOptions":  [
+
+                                                                                ]
+                                                          },
+                                     "systemControls":  [
+
+                                                        ]
+                                 }
+                             ],
+    "family":  "oj-worker-task",
+    "taskRoleArn":  "arn:aws:iam::386611958170:role/LabRole",
+    "executionRoleArn":  "arn:aws:iam::386611958170:role/LabRole",
+    "networkMode":  "awsvpc",
+    "volumes":  [
+
+                ],
+    "placementConstraints":  [
+
+                             ],
+    "runtimePlatform":  {
+                            "cpuArchitecture":  "X86_64",
+                            "operatingSystemFamily":  "LINUX"
+                        },
+    "requiresCompatibilities":  [
+                                    "FARGATE"
+                                ],
+    "cpu":  "256",
+    "memory":  "512",
+    "enableFaultInjection":  false
+}
