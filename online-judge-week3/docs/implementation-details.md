@@ -2,8 +2,6 @@
 
 ## 1. Tổng quan kiến trúc
 
-Các dịch vụ AWS được sử dụng trong phạm vi triển khai tuần 3:
-
 | Thành phần | Tên tài nguyên | Vai trò |
 |---|---|---|
 | API Gateway | `oj-week3-http-api` | Tiếp nhận HTTP request |
@@ -11,23 +9,23 @@ Các dịch vụ AWS được sử dụng trong phạm vi triển khai tuần 3:
 | S3 | `oj-submissions-386611958170-us-east-1-an` | Lưu mã nguồn bài nộp |
 | SQS | `oj-submission-queue` | Hàng đợi công việc |
 | SQS DLQ | `oj-submission-dlq` | Lưu thông điệp lỗi theo redrive policy |
-| DynamoDB | `oj-submissions` | Lưu trạng thái và kết quả bài nộp |
-| ECS Cluster | `oj-cluster` | Môi trường chạy Worker |
-| ECR | `oj-grading-worker:week3` | Lưu Docker image của Worker |
+| DynamoDB | `oj-submissions` | Lưu trạng thái và kết quả |
+| ECS Cluster | `oj-cluster` | Chạy Worker |
+| ECR image | `oj-grading-worker:week3` | Image Worker |
 
-Khu vực AWS được sử dụng: `us-east-1`.
+AWS Region: `us-east-1`.
 
-## 2. API Gateway và Backend Lambda
+## 2. API Gateway và Lambda
 
-- API: `oj-week3-http-api`
+- API name: `oj-week3-http-api`
 - API ID: `ans0zvkt4b`
 - Endpoint: `https://ans0zvkt4b.execute-api.us-east-1.amazonaws.com`
 - Route: `$default`
-- Lambda tích hợp: `oj-week3-backend`
+- Lambda integration: `oj-week3-backend`
 - Runtime: Python 3.12
 - Timeout: 30 giây
-- Bộ nhớ: 256 MB
-- IAM role được sử dụng trong môi trường lab: `LabRole`
+- Memory: 256 MB
+- IAM role trong môi trường lab: `LabRole`
 
 Các endpoint ứng dụng được ghi nhận:
 
@@ -35,30 +33,29 @@ Các endpoint ứng dụng được ghi nhận:
 - `POST /api/submissions`
 - `GET /api/submissions/{submission_id}`
 
-API Gateway sử dụng route `$default` để chuyển tiếp yêu cầu đến Lambda. Cấu hình hiện tại phục vụ mục tiêu phát triển/thử nghiệm, chưa phải cấu hình bảo mật hoàn chỉnh cho hệ thống production.
+API Gateway dùng route `$default` để chuyển tiếp request đến Lambda. Cấu hình hiện tại phục vụ prototype, chưa phải cấu hình production hoàn chỉnh.
 
-## 3. Lưu trữ và truyền tải bài nộp
+## 3. S3, SQS và DynamoDB
 
 ### 3.1. Amazon S3
 
-Bucket lưu mã nguồn:
+Bucket:
 
 `oj-submissions-386611958170-us-east-1-an`
 
-Backend lưu mã nguồn bài nộp vào S3 và thông tin tham chiếu được sử dụng trong thông điệp xử lý. Worker dựa vào thông tin này để tải đối tượng tương ứng.
+Backend lưu mã nguồn bài nộp trên S3 và gửi thông tin tham chiếu trong thông điệp xử lý. Worker sử dụng thông tin này để tải đối tượng tương ứng.
 
 ### 3.2. Amazon SQS và DLQ
 
 - Queue chính: `oj-submission-queue`
-- Dead-Letter Queue: `oj-submission-dlq`
+- DLQ: `oj-submission-dlq`
 - `maxReceiveCount`: `3`
 
-SQS cung cấp cơ chế hàng đợi bất đồng bộ giữa Backend và Worker. Với thông điệp không được xử lý thành công và tiếp tục được nhận lại, redrive policy có thể chuyển thông điệp sang DLQ sau số lần nhận tối đa được cấu hình.
+SQS đảm nhiệm truyền tải công việc bất đồng bộ từ Backend đến Worker. Redrive policy chuyển thông điệp sang DLQ khi thỏa điều kiện retry. Theo logic hiện tại, một số dữ liệu sai định dạng hoặc `ValueError` bị xóa trực tiếp; một số lỗi AWS được để lại để SQS thử lại.
 
-Cần phân biệt:
-- Một số dữ liệu không hợp lệ như JSON sai định dạng hoặc `ValueError` được Worker xóa trực tiếp theo logic hiện tại.
-- Một số lỗi AWS được để lại để SQS thử lại.
-- Do đó, không phải mọi lỗi đều tự động đi vào DLQ.
+### 3.3. DynamoDB
+
+Bảng `oj-submissions` lưu trạng thái và kết quả xử lý bài nộp. Worker cập nhật bản ghi sau khi xử lý tác vụ được hỗ trợ.
 
 ## 4. Worker trên ECS Fargate
 
@@ -73,7 +70,7 @@ Cần phân biệt:
 - Task role và execution role: `LabRole`
 - Image: `386611958170.dkr.ecr.us-east-1.amazonaws.com/oj-grading-worker:week3`
 
-Các biến môi trường được cấu hình:
+Biến môi trường:
 
 | Biến | Giá trị/ý nghĩa |
 |---|---|
@@ -81,33 +78,31 @@ Các biến môi trường được cấu hình:
 | `DDB_TABLE` | Tên bảng DynamoDB |
 | `SQS_QUEUE_URL` | URL hàng đợi SQS |
 | `MOCK_MODE` | `false` |
-| `S3_BUCKET` | Bucket lưu mã nguồn |
-| `MAX_SOURCE_SIZE` | `102400` byte (100 KB) |
+| `S3_BUCKET` | Bucket mã nguồn |
+| `MAX_SOURCE_SIZE` | `102400` byte |
 
-### 4.2. Luồng xử lý
+### 4.2. Luồng xử lý Worker
 
-1. Worker nhận thông điệp từ SQS bằng cơ chế long polling.
-2. Đọc nội dung thông điệp và thông tin tham chiếu bài nộp.
+1. Nhận thông điệp SQS bằng long polling.
+2. Đọc payload và thông tin tham chiếu bài nộp.
 3. Tải mã nguồn từ S3.
-4. Kiểm tra kích thước mã nguồn, tối đa 102400 byte.
-5. Kiểm tra nội dung có thể giải mã UTF-8.
-6. Tính SHA-256 cho mã nguồn.
+4. Kiểm tra kích thước tối đa 102400 byte.
+5. Kiểm tra UTF-8.
+6. Tính SHA-256.
 7. Xử lý loại tác vụ được hỗ trợ.
 8. Cập nhật trạng thái/kết quả vào DynamoDB.
 9. Xóa thông điệp SQS khi xử lý thành công.
 
-Cấu hình nhận thông điệp hiện tại sử dụng visibility timeout 120 giây và nhận từng thông điệp.
+Cấu hình nhận thông điệp được ghi nhận sử dụng visibility timeout 120 giây và nhận từng thông điệp.
 
-### 4.3. Phạm vi tác vụ Worker
+### 4.3. Phạm vi tác vụ
 
-Worker hiện hỗ trợ:
-
-- `healthcheck`: kiểm tra tình trạng hoạt động.
+- `healthcheck`: kiểm tra hoạt động Worker.
 - `safe_demo`: tính tổng các giá trị trong `demoValues`.
 
-Worker chưa thực thi nội dung mã nguồn Python/C++ lấy từ S3. Việc tải và kiểm tra mã nguồn không đồng nghĩa với việc mã nguồn đã được biên dịch hoặc chạy.
+Worker chưa biên dịch hoặc thực thi mã nguồn Python/C++ lấy từ S3. Tải và kiểm tra mã nguồn không đồng nghĩa với thực thi mã nguồn.
 
-## 5. Sandbox thử nghiệm cục bộ
+## 5. Sandbox Docker cục bộ
 
 ### 5.1. Cấu trúc
 
@@ -124,17 +119,24 @@ sandbox/
 └── runner.py
 ```
 
-### 5.2. Docker image
+### 5.2. Image và người dùng
 
 - Image: `oj-sandbox:week3`
 - Base image: `python:3.12-slim`
-- Cài đặt trình biên dịch `g++`.
-- Tạo người dùng không phải root với UID `10001`.
+- Cài đặt `g++`.
+- Người dùng container: `sandboxuser`, UID `10001`.
 - Entry point: `python /app/runner.py`.
 
-### 5.3. Giới hạn tài nguyên
+Kết quả kiểm tra:
 
-Các giới hạn trong `limits.py`:
+```text
+Config.User: "10001"
+uid=10001(sandboxuser) gid=999(sandboxuser) groups=999(sandboxuser)
+```
+
+Điều này xác nhận container được kiểm tra chạy bằng người dùng không phải root.
+
+### 5.3. Giới hạn tài nguyên
 
 | Thông số | Giá trị |
 |---|---:|
@@ -144,13 +146,13 @@ Các giới hạn trong `limits.py`:
 | Wall-clock time | 10 giây |
 | Bộ nhớ | 256 MB |
 | Số tiến trình | 32 |
-| Ngôn ngữ hỗ trợ trong thử nghiệm | Python, C++ |
+| Ngôn ngữ thử nghiệm | Python, C++ |
 
-Runner sử dụng `resource.setrlimit` để áp dụng các giới hạn hệ điều hành như CPU, address space, kích thước tệp đầu ra, số tiến trình và core dump.
+Runner sử dụng `resource.setrlimit` để áp dụng giới hạn CPU, address space, kích thước file đầu ra, số tiến trình và core dump.
 
-### 5.4. Tham số chạy Docker thử nghiệm
+### 5.4. Tham số Docker
 
-Các lần chạy kiểm thử sử dụng các giới hạn tương ứng:
+Các lần chạy kiểm thử sử dụng cấu hình giới hạn tương ứng:
 
 ```powershell
 docker run --rm `
@@ -164,31 +166,97 @@ docker run --rm `
   oj-sandbox:week3
 ```
 
-`exec` trong cấu hình tmpfs cho phép chạy tệp thực thi C++ được biên dịch trong `/tmp`. Nếu dùng `noexec`, chương trình nhị phân có thể không chạy được từ thư mục này.
+- `--network none`: cô lập mạng container.
+- `--memory=256m` và `--memory-swap=256m`: giới hạn bộ nhớ.
+- `--cpus=0.5`: giới hạn CPU.
+- `--pids-limit=32`: giới hạn số tiến trình.
+- `--read-only`: root filesystem chỉ đọc.
+- `/tmp` dùng tmpfs; tùy chọn `exec` cần thiết cho việc chạy binary C++ được biên dịch tại đây.
 
-### 5.5. Kết quả thử nghiệm
+### 5.5. Kiểm tra biến môi trường và mount
 
-| Kiểm thử | Kết quả |
+Image được kiểm tra bằng:
+
+```powershell
+docker image inspect oj-sandbox:week3 --format '{{json .Config.Env}}'
+```
+
+Kết quả chỉ hiển thị các biến môi trường thông thường như `PATH`, `LANG`, `PYTHON_VERSION`, `TMPDIR`; không có biến AWS credentials trong danh sách.
+
+Container được chạy để kiểm tra biến môi trường bằng:
+
+```powershell
+docker run --rm --network none --entrypoint /bin/sh oj-sandbox:week3 -c "env"
+```
+
+Kết quả không có biến AWS credentials hoặc AWS profile.
+
+Kiểm tra user:
+
+```powershell
+docker image inspect oj-sandbox:week3 --format '{{json .Config.User}}'
+docker run --rm --network none --entrypoint /bin/sh oj-sandbox:week3 -c "id"
+```
+
+Kết quả lần lượt là `"10001"` và `uid=10001(sandboxuser)`.
+
+Kiểm tra mount của container được tạo để kiểm tra:
+
+```powershell
+docker inspect $(docker create oj-sandbox:week3) --format '{{json .Mounts}}'
+```
+
+Kết quả:
+
+```text
+[]
+```
+
+Kết quả trên cho biết container được tạo bằng lệnh kiểm tra không có volume mount.
+
+### 5.6. Phạm vi kết luận bảo mật
+
+Các kiểm tra trên xác nhận những điểm cụ thể sau đối với image/container Docker cục bộ đã kiểm tra:
+
+- Chạy bằng UID 10001, không phải root.
+- Không phát hiện AWS credentials trong biến môi trường.
+- Container được kiểm tra không có volume mount.
+- Các lần chạy thử nghiệm sử dụng `--network none`.
+- Có giới hạn CPU, bộ nhớ, thời gian, số tiến trình và đầu ra.
+
+Không nên kết luận đây là kiểm toán bảo mật toàn diện hoặc khẳng định mọi đường truy cập AWS đều bất khả thi. Sandbox chưa được triển khai dưới dạng ECS task, chưa được tích hợp với Worker và chưa có một quy trình triển khai production riêng.
+
+## 6. Kết quả kiểm thử Sandbox
+
+| Trường hợp | Kết quả |
 |---|---|
 | Python hợp lệ | `ACCEPTED`, stdout `30` |
 | C++ hợp lệ | `ACCEPTED`, stdout `30` |
 | Lỗi biên dịch | `COMPILE_ERROR` |
-| Vượt đầu ra | `OUTPUT_LIMIT_EXCEEDED` |
-| Vượt thời gian | `TIME_LIMIT_EXCEEDED` |
-| Vượt bộ nhớ | `MEMORY_LIMIT_EXCEEDED` |
-| Cô lập mạng | Kết nối bị chặn, chương trình nhận `OSError` |
+| Vượt giới hạn đầu ra | `OUTPUT_LIMIT_EXCEEDED` |
+| Vượt giới hạn thời gian | `TIME_LIMIT_EXCEEDED` |
+| Vượt giới hạn bộ nhớ | `MEMORY_LIMIT_EXCEEDED` |
+| Kiểm tra mạng | Kết nối bị chặn, chương trình nhận `OSError` |
 
-Ở kiểm thử mạng, chương trình bắt ngoại lệ và in thông báo `NETWORK_BLOCKED: OSError`; vì chương trình kết thúc bình thường sau khi xử lý ngoại lệ nên trạng thái runner là `ACCEPTED`. Kết quả này xác nhận lần thử kết nối bị chặn, không phải kết nối thành công.
+Trong kiểm thử mạng, chương trình bắt ngoại lệ và in `NETWORK_BLOCKED: OSError`; runner trả trạng thái `ACCEPTED` vì chương trình kết thúc bình thường sau khi xử lý ngoại lệ. Điều này không có nghĩa là mạng được truy cập thành công.
 
-## 6. Giới hạn kiến trúc và lưu ý bảo mật
+## 7. Sử dụng AI trong quá trình triển khai
 
-Sandbox hiện chỉ được chạy trong Docker cục bộ. Nó chưa được Worker ECS gọi đến và chưa có quy trình tạo môi trường thực thi riêng cho từng submission.
+Nhóm sử dụng ChatGPT để hỗ trợ giải thích kiến trúc AWS, rà soát và giải thích code, phân tích lỗi, gợi ý tình huống kiểm thử Sandbox và hỗ trợ biên soạn tài liệu.
 
-Không nên chạy mã nguồn không tin cậy trực tiếp bên trong Worker hiện tại. Worker có quyền truy cập các dịch vụ AWS thông qua IAM role `LabRole`; vì vậy cần giữ tách biệt giữa thành phần điều phối công việc và môi trường chạy mã người dùng.
+Nhóm trực tiếp thực hiện các thao tác triển khai trên môi trường phát triển/AWS, chạy Docker, thực hiện lệnh kiểm tra, chạy test case và đối chiếu log/kết quả. Các gợi ý của AI được xem là tài liệu hỗ trợ và cần được kiểm tra trước khi áp dụng; nội dung AI không thay thế bằng chứng triển khai thực tế.
 
-Hướng thiết kế tiếp theo có thể là khởi chạy một ECS Fargate task riêng cho từng submission, với quyền IAM tối thiểu, mạng bị hạn chế, giới hạn CPU/bộ nhớ/thời gian và cơ chế thu hồi tài nguyên sau khi hoàn tất. Đây là định hướng cần nghiên cứu và triển khai thêm, không phải chức năng đã hoàn thành trong tuần 3.
+## 8. Hạn chế và định hướng tiếp theo
 
-## 7. Tài nguyên và cấu hình quan trọng
+1. Sandbox mới chạy cục bộ, chưa tích hợp Worker ECS.
+2. Worker chưa thực thi mã nguồn tùy ý của người dùng.
+3. Cần nghiên cứu triển khai một Fargate task riêng cho mỗi submission hoặc một kiến trúc cô lập phù hợp.
+4. Cần hoàn thiện xác thực API, phân quyền IAM và nguyên tắc least privilege.
+5. Cần bổ sung kiểm thử end-to-end, giám sát và xử lý lỗi.
+
+Không chạy mã nguồn không tin cậy trực tiếp trong Worker hiện tại. Worker có quyền truy cập dịch vụ AWS qua `LabRole`; môi trường thực thi mã người dùng cần được tách biệt và cấp quyền tối thiểu.
+
+## 9. Thông tin tài nguyên
 
 | Loại | Tên/giá trị |
 |---|---|
@@ -204,4 +272,4 @@ Hướng thiết kế tiếp theo có thể là khởi chạy một ECS Fargate 
 | ECR image | `oj-grading-worker:week3` |
 | Sandbox image cục bộ | `oj-sandbox:week3` |
 
-Không đưa khóa truy cập, secret hoặc thông tin xác thực vào tài liệu hay Git repository.
+Không lưu khóa truy cập, secret hoặc thông tin xác thực trong Git repository.
