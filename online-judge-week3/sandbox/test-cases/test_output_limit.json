@@ -1,0 +1,5 @@
+{
+    "language": "python",
+    "source": "while True:\n    print('A' * 1000)",
+    "stdin": ""
+}
